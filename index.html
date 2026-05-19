@@ -1,0 +1,195 @@
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .chart-dark-wrap {
+    background: #0d0d0d;
+    border-radius: 12px;
+    padding: 20px 24px 16px;
+    box-sizing: border-box;
+  }
+  .chart-dark-wrap .legend-text {
+    color: #e5e7eb;
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 0 0 12px;
+    align-items: center;
+  }
+  .chart-dark-wrap .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+</style>
+
+<div class="chart-dark-wrap">
+
+  <h2 class="sr-only">每半小時時段折線圖：平均有訂單門市數量與有訂單門市平均TN數量，背景深淺對應極端值發生比例</h2>
+
+  <div class="legend-text">
+    <span class="legend-item">
+      <span style="width:16px;height:3px;background:#4A9EE8;display:inline-block;border-radius:2px;"></span>平均有訂單門市數量
+    </span>
+    <span class="legend-item">
+      <span style="width:16px;height:0;border-top:2.5px dashed #2DD4A8;display:inline-block;"></span>有訂單門市平均 TN 數量
+    </span>
+    <span class="legend-item">
+      極端值比例（單一時段超過 10 件 TN）：
+      <span style="background:linear-gradient(to right,rgba(226,75,74,0.05),rgba(226,75,74,0.75));width:64px;height:12px;display:inline-block;border-radius:2px;border:0.5px solid rgba(226,75,74,0.4);"></span>
+      低 → 高
+    </span>
+  </div>
+
+  <div style="position:relative;width:100%;height:340px;">
+    <canvas id="mainChart" role="img" aria-label="48個半小時時段折線圖，12:00極端值比例最高達32.14%，18:30-19:00次高約21-24%">平均有訂單門市數量在0點為5，深夜降至1，午後回升並穩定。極端值比例在12:00（32%）與18:30（24%）最高。</canvas>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const raw = [
+  [0,5,3,10.71],[0.5,4,3,7.14],[1,4,4,14.29],[1.5,3,3,14.29],
+  [2,2,3,7.14],[2.5,2,3,5.95],[3,2,4,7.14],[3.5,1,3,1.19],
+  [4,1,4,4.76],[4.5,1,3,1.19],[5,1,3,0],[5.5,1,3,2.38],
+  [6,1,3,2.38],[6.5,2,3,1.19],[7,2,3,0],[7.5,2,3,1.19],
+  [8,2,3,1.19],[8.5,2,3,2.38],[9,2,2,1.19],[9.5,2,3,2.38],
+  [10,2,3,1.19],[10.5,2,3,3.57],[11,2,2,2.38],[11.5,2,3,3.57],
+  [12,4,5,32.14],[12.5,3,3,7.14],[13,3,3,3.57],[13.5,3,3,2.38],
+  [14,2,3,2.38],[14.5,2,3,4.76],[15,2,3,4.76],[15.5,2,3,2.38],
+  [16,2,3,3.57],[16.5,2,3,2.38],[17,2,3,4.76],[17.5,2,4,8.33],
+  [18,3,4,13.10],[18.5,3,4,23.81],[19,3,4,21.43],[19.5,3,4,17.86],
+  [20,3,3,15.48],[20.5,3,3,10.71],[21,3,3,0],[21.5,3,3,3.57],
+  [22,3,3,3.57],[22.5,3,3,5.95],[23,3,4,15.48],[23.5,4,3,5.95]
+];
+
+const toHHMM = h => {
+  const hrs  = Math.floor(h);
+  const mins = Math.round((h % 1) * 60);
+  return `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+};
+
+const labels = raw.map(r => r[0]);
+const avgSp2 = raw.map(r => r[1]);
+const avgTn  = raw.map(r => r[2]);
+const pct    = raw.map(r => r[3]);
+const maxPct = Math.max(...pct);
+
+const bgColors = pct.map(p => `rgba(226,75,74,${((p/maxPct)*0.65).toFixed(3)})`);
+const bgBorder = pct.map(p => `rgba(226,75,74,${((p/maxPct)*0.8).toFixed(3)})`);
+
+// 深色主題顏色常數
+const BLUE   = '#4A9EE8';
+const GREEN  = '#2DD4A8';
+const TICK   = '#e5e7eb';
+const GRID   = 'rgba(255,255,255,0.08)';
+const AXIS_TITLE = '#f3f4f6';
+
+new Chart(document.getElementById('mainChart'), {
+  data: {
+    labels,
+    datasets: [
+      {
+        type: 'bar',
+        label: '_bg',
+        data: raw.map(() => 6),
+        backgroundColor: bgColors,
+        borderColor: bgBorder,
+        borderWidth: 0.5,
+        yAxisID: 'y',
+        order: 4,
+        barPercentage: 1.0,
+        categoryPercentage: 1.0
+      },
+      {
+        type: 'line',
+        label: '平均有訂單門市數量',
+        data: avgSp2,
+        borderColor: BLUE,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        pointRadius: 2.5,
+        pointHoverRadius: 5,
+        pointBackgroundColor: BLUE,
+        tension: 0,
+        yAxisID: 'y',
+        order: 1
+      },
+      {
+        type: 'line',
+        label: '有訂單門市平均 TN 數量',
+        data: avgTn,
+        borderColor: GREEN,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderDash: [6,3],
+        pointRadius: 2.5,
+        pointHoverRadius: 5,
+        pointBackgroundColor: GREEN,
+        tension: 0,
+        yAxisID: 'y',
+        order: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(20,20,20,0.92)',
+        titleColor: '#e5e7eb',
+        bodyColor: '#d1d5db',
+        borderColor: 'rgba(255,255,255,0.12)',
+        borderWidth: 1,
+        padding: 10,
+        filter: item => item.dataset.label !== '_bg',
+        callbacks: {
+          title: items => {
+            const h = parseFloat(items[0].label);
+            return `${toHHMM(h)} – ${toHHMM(h + 0.5)}`;
+          },
+          afterBody: items => {
+            const i = items[0]?.dataIndex;
+            return [`極端值比例（TN ≥ 10）：${pct[i].toFixed(2)}%`];
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        ticks: {
+          autoSkip: true,
+          maxTicksLimit: 12,
+          color: TICK,
+          font: { size: 11 },
+          callback: val => toHHMM(labels[val] ?? val)
+        },
+        grid: { color: GRID },
+        border: { color: 'rgba(255,255,255,0.1)' }
+      },
+      y: {
+        position: 'left',
+        title: { display: true, text: '數量', color: AXIS_TITLE, font: { size: 11 } },
+        ticks: { color: TICK, stepSize: 1 },
+        grid: { color: GRID },
+        border: { color: 'rgba(255,255,255,0.1)' },
+        min: 0,
+        max: 6
+      }
+    }
+  }
+});
+</script>
